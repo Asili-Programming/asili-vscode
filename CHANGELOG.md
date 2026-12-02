@@ -12,6 +12,13 @@
 - Added current-file and workspace lint commands, running `pata kagua` through the
   `asili.cliPath` CLI.
 - Fixed Run Test: it passed `--filter`, which `pata jaribu` rejects; it now passes `--chuja`.
+- Added the `asili` debug type: a launch configuration with `program` (defaults to the active
+  `.as` file), a "Debug current file" starter configuration, and breakpoints in `.as` files. Each
+  session runs `pata-dap` over stdio. The adapter implements launch, breakpoints, continue,
+  step, pause, evaluate, set variable and restart; it refuses attach.
+- Added the `asili.dapPath` setting. The debug adapter is found in `asili.dapPath`, then a
+  bundled `bin/pata-dap` if present, then `pata-dap` on `PATH`. The extension does not bundle
+  `pata-dap` yet.
 
 All notable changes to the Asili VS Code extension are recorded here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).

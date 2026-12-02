@@ -82,6 +82,11 @@
           "type": "string",
           "default": "pata",
           "description": "Path to the pata CLI binary, used by \"Run Test\" code lenses and the lint commands (`pata kagua`). Separate from asili.serverPath since that may point at a bundled pata-lsp with no sibling pata binary."
+        },
+        "asili.dapPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the pata-dap debug adapter binary. Leave empty to use bin/pata-dap bundled with the extension if present, otherwise pata-dap from PATH."
         }
       }
     },
@@ -97,6 +102,54 @@
       {
         "command": "asili.lintWorkspace",
         "title": "Asili: Lint Workspace"
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "asili"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "asili",
+        "label": "Asili",
+        "languages": [
+          "asili"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Path to the .as file to run under the debugger. Relative paths are resolved from the workspace folder.",
+                "default": "${file}"
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "asili",
+            "request": "launch",
+            "name": "Asili: Debug current file",
+            "program": "${file}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Asili: Debug a .as file",
+            "description": "Run a .as file under the Asili debugger (pata-dap).",
+            "body": {
+              "type": "asili",
+              "request": "launch",
+              "name": "Asili: Debug",
+              "program": "^\"\\${workspaceFolder}/${1:main.as}\""
+            }
+          }
+        ]
       }
     ]
   },

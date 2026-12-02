@@ -1,6 +1,23 @@
 import * as path from "path";
 import * as fs from "fs";
-import { commands, window, workspace, ExtensionContext, Terminal, Uri, TextDocument } from "vscode";
+import {
+  commands,
+  debug,
+  window,
+  workspace,
+  DebugAdapterDescriptor,
+  DebugAdapterDescriptorFactory,
+  DebugAdapterExecutable,
+  DebugConfiguration,
+  DebugConfigurationProvider,
+  DebugSession,
+  ExtensionContext,
+  ProviderResult,
+  Terminal,
+  Uri,
+  TextDocument,
+  WorkspaceFolder,
+} from "vscode";
 import {
   LanguageClient,
   LanguageClientOptions,
@@ -11,6 +28,120 @@ import {
 let client: LanguageClient | undefined;
 let testTerminal: Terminal | undefined;
 let lintTerminal: Terminal | undefined;
+
+const DAP_BINARY = process.platform === "win32" ? "pata-dap.exe" : "pata-dap";
+
+/**
+ * Find `name` in the directories listed in `PATH`, the way a shell would. Only checks that the
+ * file exists; it is not run.
+ *
+ * @param name - The file name to look for, e.g. `pata-dap`.
+ * @returns The first full path found, or `undefined` if `PATH` has no such file.
+ */
+function findOnPath(name: string): string | undefined {
+  for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
+    if (!dir) {
+      continue;
+    }
+    const candidate = path.join(dir, name);
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Pick the `pata-dap` command to run: `asili.dapPath` if set, then `bin/pata-dap` bundled with
+ * the extension if present, then `pata-dap` on `PATH`.
+ *
+ * @param context - Used to resolve the bundled binary path.
+ * @returns The command to start the debug adapter with, or `undefined` if none was found.
+ */
+function resolveDapCommand(context: ExtensionContext): string | undefined {
+  const configured = workspace.getConfiguration("asili").get<string>("dapPath")?.trim();
+  if (configured) {
+    return configured;
+  }
+  const bundled = context.asAbsolutePath(path.join("bin", DAP_BINARY));
+  if (fs.existsSync(bundled)) {
+    return bundled;
+  }
+  return findOnPath(DAP_BINARY);
+}
+
+/**
+ * Starts `pata-dap` for `asili` debug sessions, over stdio. Shows an error and starts no
+ * session when no binary is found or `asili.dapPath` names a file that does not exist.
+ */
+class AsiliDebugAdapterFactory implements DebugAdapterDescriptorFactory {
+  constructor(private readonly context: ExtensionContext) {}
+
+  createDebugAdapterDescriptor(_session: DebugSession): ProviderResult<DebugAdapterDescriptor> {
+    const configured = workspace.getConfiguration("asili").get<string>("dapPath")?.trim();
+    if (configured && path.basename(configured) !== configured && !fs.existsSync(configured)) {
+      window.showErrorMessage(
+        `Asili debugger: asili.dapPath points to a file that does not exist: ${configured}`
+      );
+      return undefined;
+    }
+
+    const command = resolveDapCommand(this.context);
+    if (!command) {
+      window.showErrorMessage(
+        "Asili debugger: pata-dap was not found on PATH and no bundled copy exists. " +
+          'Install pata-dap, or set "asili.dapPath" to its full path in settings.'
+      );
+      return undefined;
+    }
+    return new DebugAdapterExecutable(command, []);
+  }
+}
+
+/**
+ * Fills in what a launch configuration leaves out and rejects what `pata-dap` cannot do yet.
+ * `program` defaults to the active editor's `.as` file; `attach` is refused because `pata-dap`
+ * does not implement it.
+ */
+class AsiliDebugConfigurationProvider implements DebugConfigurationProvider {
+  resolveDebugConfiguration(
+    folder: WorkspaceFolder | undefined,
+    config: DebugConfiguration
+  ): ProviderResult<DebugConfiguration> {
+    if (config.request && config.request !== "launch") {
+      window.showErrorMessage(
+        "Asili debugger: only the launch request is supported; pata-dap does not implement attach."
+      );
+      return undefined;
+    }
+
+    let program = typeof config.program === "string" ? config.program.trim() : "";
+    if (!program) {
+      const document = window.activeTextEditor?.document;
+      if (document && document.uri.scheme === "file" && document.uri.fsPath.endsWith(".as")) {
+        program = document.uri.fsPath;
+      } else {
+        window.showErrorMessage(
+          'Asili debugger: no "program" in the launch configuration. Set it to a .as file, ' +
+            "or open a .as file and start debugging from it."
+        );
+        return undefined;
+      }
+    }
+
+    const base = folder?.uri.fsPath ?? workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (!path.isAbsolute(program) && base) {
+      program = path.join(base, program);
+    }
+    if (!fs.existsSync(program)) {
+      window.showErrorMessage(`Asili debugger: program not found: ${program}`);
+      return undefined;
+    }
+
+    config.program = program;
+    return config;
+  }
+}
 
 /**
  * Walk up from `fileDir` looking for the nearest `pata.toml` — that directory is the
@@ -97,6 +228,13 @@ export function activate(context: ExtensionContext): void {
   );
 
   client.start();
+
+  // The `asili` debug type: pata-dap is started per session by the factory, and the provider
+  // fills in `program` before the session starts.
+  context.subscriptions.push(
+    debug.registerDebugAdapterDescriptorFactory("asili", new AsiliDebugAdapterFactory(context)),
+    debug.registerDebugConfigurationProvider("asili", new AsiliDebugConfigurationProvider())
+  );
 
   // Backing command for the "▶ Run Test" code lens pata-lsp publishes above every
   // #[jaribio] function (see pata/lsp/src/symbols.rs::test_code_lenses). Reuses one

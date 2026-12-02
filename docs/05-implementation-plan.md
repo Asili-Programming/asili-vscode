@@ -38,8 +38,8 @@ flowchart LR
 | 11 | Clean JSON from `jaribu --json`; machine format for `--chanjo` | Asili | VS-3, VS-10 | 2 | Not started |
 | 12 | `jenga --json` and an error on unknown flags | Asili | VS-NFR-4 | 2 | Not started |
 | 13 | Trace tree view from `--fuatilia=json` | asili-vscode | VS-11 | 2 | Not started |
-| 14 | Debug type `asili`, launch configurations, breakpoints contribution | asili-vscode | VS-5 | 3 | Not started |
-| 15 | Bundle or resolve `pata-dap`; decide bundling | asili-vscode | VS-5 | 3 | Not started |
+| 14 | Debug type `asili`, launch configurations, breakpoints contribution | asili-vscode | VS-5 | 3 | Done in code; not yet run in VS Code |
+| 15 | Bundle or resolve `pata-dap`; decide bundling | asili-vscode | VS-5 | 3 | Partly done: resolves `asili.dapPath`, then `bin/pata-dap`, then `PATH`; no binary bundled, bundling undecided |
 | 16 | `pata-dap`: next, stepIn, stepOut, pause | Asili | VS-12 | 3 | Done (Asili `9e76e6f`) |
 | 17 | `pata-dap`: evaluate, setVariable, restart | Asili | VS-12 | 3 | Done (Asili `9e76e6f`) |
 | 18 | Walkthrough (five steps) with screenshots | asili-vscode | VS-8 | 4 | Not started |
