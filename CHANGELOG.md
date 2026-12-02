@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Licensed under GPL-2.0-only (was Apache-2.0), to match `pata-dap`, the debug adapter the
+  extension starts. `LICENSE` is the GPL-2.0 text from the Asili repository.
 - Requires VS Code 1.145 or newer (`engines.vscode` `^1.145.0`, matching `@types/vscode`);
   `vscode-languageclient` 11.
 - Moved out of the Asili repository (`extensions/vscode/`) into its own,
