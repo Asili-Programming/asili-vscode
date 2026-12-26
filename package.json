@@ -165,7 +165,7 @@
     "@types/node": "^26.6.6",
     "@types/vscode": "^1.145.0",
     "esbuild": "^0.28.2",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "dependencies": {
     "vscode-languageclient": "^11.0.0"
